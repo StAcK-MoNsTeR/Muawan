@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معوان</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><img src="logo.svg" alt="" width="46" height="46"><div><h1 data-i>معوان</h1><p data-i>نظام إدارة مكتب المحاماة</p></div></a>
+  <div class="user"><button id="lg" class="ghost" onclick="setLang()"></button></div>
+</header>
+<main class="box">
+  <form id="f" autocomplete="off">
+    <h2 id="t" data-i>تسجيل الدخول</h2>
+    <div id="ac" hidden><p data-i>الحسابات المستخدمة سابقًا على هذا الجهاز</p></div>
+    <label><span data-i>اسم المستخدم</span><input name="username" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <label><span data-i>كلمة المرور</span><input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+    <label id="cf" hidden><span data-i>تأكيد كلمة المرور</span><input name="password2" type="password" minlength="8" autocomplete="new-password"></label>
+    <div class="cap"><span id="capimg"></span><button type="button" class="ghost" id="rf" data-i>تحديث</button></div>
+    <label><span data-i>رمز التحقق</span><input name="captcha" required inputmode="numeric" maxlength="5" autocomplete="off"></label>
+    <p id="msg" class="err" role="alert"></p>
+    <button id="b" data-i>دخول</button>
+    <p class="alt"><a href="#" id="sw" data-i>إنشاء حساب جديد</a></p>
+  </form>
+</main>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let signup = false, cid = '';
+const accts = () => { try { return JSON.parse(localStorage.getItem('accts')) || []; } catch { return []; } };
+const DOWN = 'الخادم غير متصل. شغّل npm start ثم افتح http://localhost:3000';
+
+async function newCap() {
+  try { const j = await (await fetch('/api/captcha')).json(); cid = j.id; $('capimg').innerHTML = j.svg; $('f').captcha.value = ''; }
+  catch { $('msg').textContent = t(DOWN); }
+}
+function mode(s) {
+  signup = s; $('cf').hidden = !s; $('msg').textContent = '';
+  $('t').dataset.ar = s ? 'إنشاء حساب' : 'تسجيل الدخول';
+  $('b').dataset.ar = s ? 'إنشاء الحساب' : 'دخول';
+  $('sw').dataset.ar = s ? 'لديك حساب؟ تسجيل الدخول' : 'إنشاء حساب جديد';
+  applyLang(); newCap();
+}
+$('sw').onclick = ev => { ev.preventDefault(); mode(!signup); };
+$('rf').onclick = newCap;
+$('f').onsubmit = async ev => {
+  ev.preventDefault(); const f = ev.target; $('msg').textContent = '';
+  if (signup && f.password.value !== f.password2.value) { $('msg').textContent = t('كلمتا المرور غير متطابقتين'); return; }
+  const body = { username: f.username.value, password: f.password.value, captcha: f.captcha.value, cid };
+  const r = await fetch('/api/' + (signup ? 'signup' : 'login'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: DOWN }));
+  f.password.value = f.password2.value = '';
+  if (r.ok) { localStorage.setItem('accts', JSON.stringify([...new Set([body.username.trim().toLowerCase(), ...accts()])].slice(0, 5))); location.href = '/'; }
+  else { $('msg').textContent = t(j.error); newCap(); }
+};
+if (location.search.includes('switch') && accts().length) {
+  $('ac').hidden = false;
+  accts().forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost'; b.textContent = a; b.onclick = () => { $('f').username.value = a; $('f').password.focus(); }; $('ac').append(b); });
+}
+mode(false);
+</script>
+</body>
+</html>
